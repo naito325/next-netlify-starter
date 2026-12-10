@@ -1,81 +1,83 @@
-// pages/index.js
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+
+const CHATGPT_URL = 'https://chatgpt.com/'
+const PLUGIN_NAME = '毎日の政治経済情報要約'
+
+function httpUrl(value) {
+  try {
+    const url = new URL(value)
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url
+  } catch {
+    // リンクがないメールや、壊れたリンクも受け付ける。
+  }
+  return null
+}
+
+export function buildSummaryPrompt(query) {
+  const title = typeof query.title === 'string' ? query.title.trim() : ''
+  let articleUrl = httpUrl(query.url)
+  if (!articleUrl && typeof query.gpt === 'string') {
+    const oldGpt = httpUrl(query.gpt)
+    if (oldGpt && ['chat.openai.com', 'chatgpt.com'].includes(oldGpt.hostname)) {
+      const oldPrompt = oldGpt.searchParams.get('q') || ''
+      const lastLine = oldPrompt.trim().split(/\r?\n/).pop()
+      articleUrl = httpUrl(lastLine.match(/^URL:\s*(\S+)$/)?.[1])
+    }
+  }
+  if (!title && !articleUrl) return ''
+
+  return [
+    '以下の記事を、日本語で500文字以内に要約してください。出典URLも添えてください。',
+    '記事本文を確認できない場合は、その旨を伝えてください。',
+    title && `タイトル: ${title}`,
+    articleUrl && `URL: ${articleUrl.href}`,
+  ].filter(Boolean).join('\n')
+}
 
 export default function Home() {
-  const { query } = useRouter()
-  const title = useMemo(() => (typeof query.title === 'string' ? query.title : ''), [query.title])
-  const gpt   = useMemo(() => (typeof query.gpt   === 'string' ? query.gpt   : ''), [query.gpt])
-
+  const { isReady, query } = useRouter()
+  const prompt = isReady ? buildSummaryPrompt(query) : ''
   const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
 
-  const handleClick = async () => {
-    if (!gpt) {
-      setStatus('⚠️ ChatGPTリンクが無効です。メールのリンク生成を確認してください。')
-      return
-    }
-    if (busy) return
-    setBusy(true)
-    setStatus('⏳ 見出しをコピーしてChatGPTを開いています…')
-
-    // 1) 見出しコピー（失敗しても先へ進む）
+  async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(title || '')
-      setStatus('✅ 見出しをコピーしました。ChatGPTを開きます…')
+      await navigator.clipboard.writeText(prompt)
+      setStatus('コピーしました。ChatGPTでプラグインを選んで貼り付けてください。')
     } catch {
-      setStatus('⚠️ 自動コピーに失敗しましたが、ChatGPTを開きます…（必要なら手動で貼り付けてください）')
-    }
-
-    // 2) 同一タブでChatGPTへ（新規タブは使わない）
-    try {
-      window.top.location.href = gpt
-    } catch {
-      window.location.href = gpt
+      setStatus('自動コピーできませんでした。下の要約依頼文を長押ししてコピーしてください。')
     }
   }
 
   return (
     <>
       <Head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>見出しをコピーしてChatGPTへ</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>ニュース記事をChatGPTで要約</title>
       </Head>
-
-      <div className="wrap">
-        <div className="card">
-          <div className="title">ボタンひとつで「コピー → ChatGPTを開く」を行います。</div>
-          <div>見出し：<code className="code">{title || '(未取得)'}</code></div>
-          <div className="note">※ Netlify から直接 ChatGPT を開くので、Googleドライブのエラーは回避されます。</div>
-
-          <button className="btn btn-primary" onClick={handleClick} disabled={busy}>
-            {busy ? '処理中…' : '見出しをコピーして ChatGPT を開く'}
-          </button>
-
-          <div className="note status">{status}</div>
-
-          <div className="fallback">
-            <span className="note">開けない場合：</span>{' '}
-            <a href={gpt || '#'} rel="noreferrer">
-              直接ChatGPTを開く（コピーなし）
-            </a>
-          </div>
-        </div>
-      </div>
-
+      <main>
+        <h1>ニュース記事を要約</h1>
+        {isReady && !prompt && <p>記事情報が見つかりません。メールの「ChatGPTで要約を見る」から開いてください。</p>}
+        {prompt && (
+          <>
+            <button type="button" onClick={copyPrompt}>要約依頼をコピー</button>
+            <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>
+            <p>ChatGPTの入力欄で「@」を入力し、「{PLUGIN_NAME}」を選んでから、要約依頼を貼り付けて送信してください。</p>
+            <p role="status">{status}</p>
+            <label htmlFor="summary-prompt">要約依頼文</label>
+            <textarea id="summary-prompt" value={prompt} rows={7} readOnly />
+          </>
+        )}
+      </main>
       <style jsx>{`
-        .wrap { font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif; line-height:1.8; padding:20px; }
-        .card { border:1px solid #eee; border-radius:12px; padding:16px; background:#fff; max-width:720px; margin:0 auto; }
-        .title { font-weight:700; margin-bottom:6px; }
-        .note { font-size:12px; color:#666; }
-        .status { margin-top:10px; min-height:1.2em; }
-        .code { background:#f6f8fa; border:1px solid #eee; padding:3px 6px; border-radius:6px; }
-        .btn { display:block; width:100%; padding:12px 14px; border-radius:10px; text-align:center; font-weight:600; border:none; cursor:pointer; }
-        .btn-primary { background:#1a73e8; color:#fff; margin-top:14px; }
-        .btn[disabled] { opacity:0.7; cursor:default; }
-        .fallback { margin-top:12px; font-size:13px; }
+        main { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding: 1.25rem; color: #182230; font: 16px/1.65 system-ui, sans-serif; }
+        h1 { font-size: 1.5rem; }
+        button, a { box-sizing: border-box; display: block; width: 100%; margin: .75rem 0; padding: .75rem; border: 1px solid #164f94; border-radius: .5rem; text-align: center; font: inherit; font-weight: 600; }
+        button { background: #164f94; color: white; cursor: pointer; }
+        a { color: #164f94; }
+        textarea { box-sizing: border-box; display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid #667085; border-radius: .25rem; font: inherit; }
+        [role='status']:empty { display: none; }
       `}</style>
     </>
   )
