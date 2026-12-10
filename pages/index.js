@@ -3,9 +3,10 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 
 const CHATGPT_URL = 'https://chatgpt.com/'
-const CHATGPT_IOS_URL = 'com.openai.chat://chatgpt.com/'
+const CHATGPT_IOS_URL = 'https://chatgpt.com/#native'
 
 function isIOS() {
+  if (typeof navigator === 'undefined') return false
   return /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
@@ -49,17 +50,18 @@ export default function Home() {
   const prompt = isReady ? buildSummaryPrompt(query) : ''
   const [status, setStatus] = useState('')
 
-  async function copyPromptAndOpenChatGPT() {
+  async function copyPromptAndOpenChatGPT(event) {
+    // iOSのUniversal Linkは、ユーザーが押したリンクの既定動作で開く。
+    const openNative = isIOS() && Boolean(navigator.clipboard?.writeText)
+    if (!openNative) event.preventDefault()
     try {
       await navigator.clipboard.writeText(prompt)
-      setStatus(isIOS()
-        ? 'コピーしました。アプリが開かなければ、下の「ChatGPTアプリを開く」を押してください。'
-        : 'コピーしました。ChatGPTを開いています。')
+      setStatus('コピーしました。ChatGPTを開いています。')
     } catch {
       setStatus('自動コピーできませんでした。下の要約依頼文を長押ししてコピーしてください。')
       return
     }
-    window.location.assign(isIOS() ? CHATGPT_IOS_URL : CHATGPT_URL)
+    if (!openNative) window.location.assign(isIOS() ? CHATGPT_IOS_URL : CHATGPT_URL)
   }
 
   return (
@@ -73,13 +75,8 @@ export default function Home() {
         {isReady && !prompt && <p>記事情報が見つかりません。メールの「ChatGPTで要約を見る」から開いてください。</p>}
         {prompt && (
           <>
-            <button type="button" onClick={copyPromptAndOpenChatGPT}>コピーしてChatGPTを開く</button>
-            {status && (
-              <>
-                {isIOS() && <a href={CHATGPT_IOS_URL}>ChatGPTアプリを開く</a>}
-                <a href={CHATGPT_URL} rel="noreferrer">ブラウザ版のChatGPTを開く</a>
-              </>
-            )}
+            <a className="primary" href={isIOS() ? CHATGPT_IOS_URL : CHATGPT_URL} onClick={copyPromptAndOpenChatGPT} rel="noreferrer">コピーしてChatGPTを開く</a>
+            {status && <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>}
             <p>ChatGPTが開いたら、入力欄に要約依頼を貼り付けて送信してください。</p>
             <p role="status">{status}</p>
             <label htmlFor="summary-prompt">要約依頼文</label>
@@ -90,8 +87,8 @@ export default function Home() {
       <style jsx>{`
         main { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding: 1.25rem; color: #182230; font: 16px/1.65 system-ui, sans-serif; }
         h1 { font-size: 1.5rem; }
-        button, a { box-sizing: border-box; display: block; width: 100%; margin: .75rem 0; padding: .75rem; border: 1px solid #164f94; border-radius: .5rem; text-align: center; font: inherit; font-weight: 600; }
-        button { background: #164f94; color: white; cursor: pointer; }
+        a { box-sizing: border-box; display: block; width: 100%; margin: .75rem 0; padding: .75rem; border: 1px solid #164f94; border-radius: .5rem; text-align: center; font: inherit; font-weight: 600; }
+        .primary { background: #164f94; color: white; text-decoration: none; }
         a { color: #164f94; }
         textarea { box-sizing: border-box; display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid #667085; border-radius: .25rem; font: inherit; }
         [role='status']:empty { display: none; }
