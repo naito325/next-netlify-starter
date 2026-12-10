@@ -3,6 +3,12 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 
 const CHATGPT_URL = 'https://chatgpt.com/'
+const CHATGPT_IOS_URL = 'com.openai.chat://chatgpt.com/'
+
+function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
 
 function httpUrl(value) {
   try {
@@ -46,12 +52,14 @@ export default function Home() {
   async function copyPromptAndOpenChatGPT() {
     try {
       await navigator.clipboard.writeText(prompt)
-      setStatus('コピーしました。ChatGPTを開いています。')
+      setStatus(isIOS()
+        ? 'コピーしました。アプリが開かなければ、下の「ChatGPTアプリを開く」を押してください。'
+        : 'コピーしました。ChatGPTを開いています。')
     } catch {
       setStatus('自動コピーできませんでした。下の要約依頼文を長押ししてコピーしてください。')
       return
     }
-    window.location.assign(CHATGPT_URL)
+    window.location.assign(isIOS() ? CHATGPT_IOS_URL : CHATGPT_URL)
   }
 
   return (
@@ -66,7 +74,12 @@ export default function Home() {
         {prompt && (
           <>
             <button type="button" onClick={copyPromptAndOpenChatGPT}>コピーしてChatGPTを開く</button>
-            {status && <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>}
+            {status && (
+              <>
+                {isIOS() && <a href={CHATGPT_IOS_URL}>ChatGPTアプリを開く</a>}
+                <a href={CHATGPT_URL} rel="noreferrer">ブラウザ版のChatGPTを開く</a>
+              </>
+            )}
             <p>ChatGPTが開いたら、入力欄に要約依頼を貼り付けて送信してください。</p>
             <p role="status">{status}</p>
             <label htmlFor="summary-prompt">要約依頼文</label>
