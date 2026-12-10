@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 
 const CHATGPT_URL = 'https://chatgpt.com/'
-const PLUGIN_NAME = '毎日の政治経済情報要約'
 
 function httpUrl(value) {
   try {
@@ -29,8 +28,11 @@ export function buildSummaryPrompt(query) {
   if (!title && !articleUrl) return ''
 
   return [
-    '以下の記事を、日本語で500文字以内に要約してください。出典URLも添えてください。',
-    '記事本文を確認できない場合は、その旨を伝えてください。',
+    '以下の記事を、本文で確認できた事実に基づき、日本語で500文字以内に要約してください。',
+    '何が起きたかを最初に伝え、重要な数字や日付、理解に必要な背景を簡潔に補足してください。',
+    '丁寧で中立な文体にし、推測や誇張を避けてください。末尾に出典URLを添えてください。',
+    '本文の一部しか読めない場合は、確認できた範囲を明記してください。',
+    '本文を読めない場合は、その旨を伝え、記事本文の貼り付けを求めてください。',
     title && `タイトル: ${title}`,
     articleUrl && `URL: ${articleUrl.href}`,
   ].filter(Boolean).join('\n')
@@ -65,7 +67,7 @@ export default function Home() {
           <>
             <button type="button" onClick={copyPromptAndOpenChatGPT}>コピーしてChatGPTを開く</button>
             {status && <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>}
-            <p>ChatGPTの入力欄で「@」を入力し、「{PLUGIN_NAME}」を選んでから、要約依頼を貼り付けて送信してください。</p>
+            <p>ChatGPTが開いたら、入力欄に要約依頼を貼り付けて送信してください。</p>
             <p role="status">{status}</p>
             <label htmlFor="summary-prompt">要約依頼文</label>
             <textarea id="summary-prompt" value={prompt} rows={7} readOnly />
