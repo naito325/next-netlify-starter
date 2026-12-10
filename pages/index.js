@@ -41,13 +41,15 @@ export default function Home() {
   const prompt = isReady ? buildSummaryPrompt(query) : ''
   const [status, setStatus] = useState('')
 
-  async function copyPrompt() {
+  async function copyPromptAndOpenChatGPT() {
     try {
       await navigator.clipboard.writeText(prompt)
-      setStatus('コピーしました。ChatGPTでプラグインを選んで貼り付けてください。')
+      setStatus('コピーしました。ChatGPTを開いています。')
     } catch {
       setStatus('自動コピーできませんでした。下の要約依頼文を長押ししてコピーしてください。')
+      return
     }
+    window.location.assign(CHATGPT_URL)
   }
 
   return (
@@ -61,8 +63,8 @@ export default function Home() {
         {isReady && !prompt && <p>記事情報が見つかりません。メールの「ChatGPTで要約を見る」から開いてください。</p>}
         {prompt && (
           <>
-            <button type="button" onClick={copyPrompt}>要約依頼をコピー</button>
-            <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>
+            <button type="button" onClick={copyPromptAndOpenChatGPT}>コピーしてChatGPTを開く</button>
+            {status && <a href={CHATGPT_URL} rel="noreferrer">ChatGPTを開く</a>}
             <p>ChatGPTの入力欄で「@」を入力し、「{PLUGIN_NAME}」を選んでから、要約依頼を貼り付けて送信してください。</p>
             <p role="status">{status}</p>
             <label htmlFor="summary-prompt">要約依頼文</label>
